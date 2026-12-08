@@ -1,0 +1,19 @@
+# NAS kernel and engine compatibility
+
+Use this recipe to establish whether a vendor Linux NAS can run nfqws2 without enabling interception or autostart. Execute remote commands through `terminal` over the authorized SSH route; use the platform administration procedure for DSM ownership and credentials.
+
+## Ordered compatibility gates
+
+1. Identify model, architecture and exact kernel with `uname -a` and `uname -m`. Check existing installations before choosing a separate persistent trial directory. Preserve DSM services, certificates, Docker rules and routes.
+2. Discover kernel support before downloading an engine. Inspect `/proc/modules`, `/proc/net/netfilter/nfnetlink_queue`, `/lib/modules/nfnetlink_queue.ko`, `/lib/modules/xt_NFQUEUE.ko` and the installed iptables NFQUEUE extension. Preview module loading with `modprobe -n -v nfnetlink_queue` and `modprobe -n -v xt_NFQUEUE`. File absence alone is insufficient when support may be built in; inspect the kernel config where available.
+3. Within the authorized trial, load available vendor modules using `modprobe nfnetlink_queue` and `modprobe xt_NFQUEUE`. Read back module/proc state and `iptables -t mangle -L -n`. An initial `No chain/target/match` result is a discovery result, not a permanent incompatibility verdict: retry the exact read after loading dependencies. Do not flush tables or replace vendor kernel modules.
+4. Obtain an official release matching the architecture. Inspect its checksum manifest format before validating: `sha256sum.txt` may list individual binaries rather than the release archive. Compare the extracted `binaries/linux-x86_64/nfqws2` bytes against their exact manifest entry before execution. Preserve archive path containment and avoid extracting unreviewed links. Record release and engine revision separately from later strategy parameters.
+5. Run the engine's `--version` and inspect usage. Some releases return an error for `--help` while printing valid usage; that exit code alone is not an ABI failure. Start a bounded engine process with only `--qnum=<unused_trial_queue>` and no firewall hooks. Observe that exact queue in `/proc/net/netfilter/nfnetlink_queue`, then terminate the exact PID and verify the queue disappears. Bound execution and drain output; process startup text alone does not establish a successful queue bind.
+6. Inspect actual exit and queue results when seccomp emits a warning. A warning explicitly allowing unsupported seccomp can coexist with a functioning engine; report the missing sandbox separately from kernel queue compatibility.
+7. Read back firewall rules and confirm no trial hooks or engine process remain. Report files installed, modules loaded, queue bind passed, interception enabled and autostart enabled as separate states. A successful bind with no packets does not establish packet processing, a working DPI strategy or application recovery.
+
+## Interpreting tunnel captures
+
+Capture outer transport and inner tunnel interfaces during the same controlled request. A tunnel-ready log or control API success does not establish data delivery. If an inner SYN reaches the NAS and its SYN-ACK is emitted repeatedly without an ACK, locate the observed stop at transport establishment; certificate validation has not begun for that inner connection. An egress capture on the NAS does not establish receipt by the remote relay or identify DPI. Compare an outside client with an office-originated request when the latter returns through the office public IP; hairpin behavior and general relay failure are different cases.
+
+Do not present a NAS-compatible engine as a QuickConnect fix. A treatment requires a protocol-appropriate candidate, actual queue counters, bounded reversible hooks and the same application operation under treated and untreated conditions.
