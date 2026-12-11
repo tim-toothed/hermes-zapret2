@@ -1,7 +1,7 @@
 ---
 name: zapret2-operations
 description: Use when connections time out or services are unreachable.
-version: 0.3.0
+version: 0.4.0
 author: tim-toothed
 license: MIT
 platforms: [linux, windows]
@@ -30,6 +30,14 @@ Resolve the authorized host, installed zapret2 root, current profile, service ow
 
 For client builds, install the pinned tools, bundled Lua/manual and this skill without enabling packet interception, a strategy service or a recovery schedule. Verify tool execution and packaged skill contents through the normal Linux installer pipeline. Keep an existing working installation intact until its revision and local changes are understood. Activate treatment only after a direct baseline and a host-specific candidate comparison show a benefit without new failures. Explain that zapret2 runs outside Hermes and does not hide the public IP, cookies or browser fingerprint from websites; selected firewall hooks determine its scope, and TCP 443 rules do not cover UDP/QUIC or other ports. Consumers require no zapret-specific proxy configuration.
 
+For an explicit “install zapret2 with its skill” request, keep the operation install-only and target-only:
+
+1. Resolve the exact host and approved SSH identity, then verify `hostname` and account. If the stored public endpoint is unavailable but the same verified overlay node is reachable, require its SSH host key to match the independently trusted key before using the overlay address. Completion: target identity and transport are established without probing peer nodes.
+2. Clone the official `https://github.com/bol-van/zapret2.git` checkout into a stable component root and record its exact commit. Inspect the checkout before updating an existing installation; do not reset local changes silently. Completion: source provenance is known.
+3. Install build prerequisites from the target OS and build the current Linux engine from `nfq2/`. Read `nfq2/Makefile` before choosing Lua flags: its default Lua version can be newer than the distribution package. Resolve the installed Lua development version through `pkg-config`; when LuaJIT is absent and Lua 5.4 is installed, invoke `make -C nfq2 LUA_JIT=0 LUA_VER=5.4`. Completion: the installed `nfqws2 --version` executes.
+4. Copy the complete skill package, including every referenced file, into the target skills root. Completion: `SKILL.md` and every linked reference are present.
+5. Read back source commit, binary version, skill path and service state. Leave hooks, service enablement and strategies absent unless activation was requested.
+
 ## Diagnostic discipline
 
 For the operator, retain the established baseline and advance to a discriminating experiment. Before repeating a failed request, identify the changed condition or the new observable being collected; rechecking an unchanged router toggle does not justify another identical reachability probe. Report the measured boundary briefly, and execute the next authorized step instead of stopping to describe another possible check.
@@ -43,7 +51,7 @@ For DSM installation and NFQUEUE compatibility checks, read [NAS kernel and engi
 Choose the family from the actual packet stage, then check its implementation in the installed manual/Lua. Treat the following as candidate families, not guaranteed bypasses. Source: [upstream manual](https://github.com/bol-van/zapret2/blob/master/docs/manual.md), sections `syndata`, `synack`, `synack_split`, TCP segmentation, fake and UDP.
 
 - **DNS timeout or authoritative NXDOMAIN:** compare resolver transactions and authoritative answers. Packet desync does not create missing authoritative records. Treat DNS transport filtering separately.
-- **TCP SYN leaves, no SYN-ACK returns:** TCP establishment has started; TLS has not. First compare destination routes, server ingress/response and NAT/firewall. Client-side zero-phase `syndata` is a possible experiment: it adds payload to SYN and requires a suitable blob. `synack` sends a fake SYN-ACK before SYN; upstream explicitly warns that it breaks NAT and cannot be used through NAT. Do not prescribe it for a NATed NAS. Zero-phase hostlists require the documented `--ipcache-hostname` behavior; SNI is unavailable in the initial SYN.
+- **TCP SYN leaves, no SYN-ACK returns:** TCP establishment has started; TLS has not. This result excludes ClientHello splitting for that attempt, but it does not end zapret2 diagnosis. Follow the mandatory pre-TLS branch in [strategy selection details](references/strategy-selection.md): compare any already-available external path, then run a bounded client-side zero-phase `syndata` trial for the exact destination IP and port. `syndata` replaces SYN with a SYN carrying a selected blob and acts on retransmissions. Do not attach a TLS payload filter: no ClientHello exists yet. `synack` sends a fake SYN-ACK before SYN; upstream warns that it breaks NAT, so exclude it on NATed clients. Zero-phase hostlists require `--ipcache-hostname`; prefer an IP-scoped trial when the address is already known.
 - **Server receives SYN and emits SYN-ACK, but handshake stalls:** trace both directions before choosing a side to treat. `synack_split` is a SERVER-side technique replacing the outgoing SYN-ACK with a split handshake (`mode=syn`, `synack` or `acksyn`). It needs control of the responding server, capture of its outgoing handshake and the installed server-mode/direction settings. Installing it only on a requesting client cannot modify a missing server response. SYN/SYN-ACK manipulation cannot guarantee repair of IP blocks or routing loss.
 - **TCP completes, TLS ClientHello triggers a stall/reset:** try installed TCP families `multisplit`, `multidisorder`, then suitable fake/fakedsplit/fakeddisorder variants. Minimal candidates: `--payload=tls_client_hello --lua-desync=multisplit:pos=2` and `--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld`. These require ClientHello to reach the queue and cannot act before it exists.
 - **UDP or encrypted service tunnel fails:** identify the actual protocol; port 443 alone does not mean QUIC. Examine installed `fake` and `udplen` families and protocol-specific upstream tests. A fake needs an appropriate blob and a documented fooling method so the peer does not consume false application data. TCP split/disorder functions do not split UDP. Enable interception BEFORE creating a fresh tunnel and compare its full initial exchange; a lone keepalive from an old tunnel is inadequate coverage. Coordinate tunnel recreation separately when it interrupts a service.
@@ -53,7 +61,7 @@ For every trial record the client/server role, outer transport versus inner tunn
 
 ## Candidate design and limits
 
-Before expanding strategies, read [strategy selection details](references/strategy-selection.md). Use it to distinguish packet family, fake-discard method, payload eligibility and network prerequisites. In particular, never treat every missing SYN-ACK as a reason to run zero-phase attacks, or apply UDP length changes blindly to authenticated tunnels.
+Before expanding strategies, read [strategy selection details](references/strategy-selection.md). Use it to distinguish packet family, fake-discard method, payload eligibility and network prerequisites. A missing SYN-ACK requires the bounded pre-TLS branch; it is not permission for broad interception and is not a reason to stop before checking an applicable zero-phase candidate. Do not apply UDP length changes blindly to authenticated tunnels.
 
 ## Procedure
 

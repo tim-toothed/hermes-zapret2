@@ -28,6 +28,19 @@ Record the installed commit/version; upstream master may describe unavailable fu
 
 Change one dimension at a time: family, position, fake-discard method, repeats, transport or hook. Do not start with a large combined preset. Add combinations only when their components and order are understood. More fake repeats increase traffic and are not an independent remedy for a wrong family.
 
+## Mandatory branch when SYN leaves and SYN-ACK does not return
+
+Do not stop at “TLS has not started, so TLS splitting cannot help.” That statement only excludes payload strategies that require ClientHello. Continue through this branch unless the operator paused the task or a concrete authorization boundary prevents a temporary target-scoped hook.
+
+1. Preserve the observed destination IP, port, route and packet capture. Repeat the same connection from any already-authorized independent egress that is available to the agent. Do not demand that the operator provide another connection before checking existing controllers, fleet nodes or retained fallback transports. Completion: the result is classified as path-specific or shared across the checked paths.
+2. Inspect the installed `syndata` implementation and manual. Confirm that it accepts SYN without a TLS payload classifier, determine its default blob and available `blob`/`tls_mod`/fooling arguments, and validate the intended arguments with the installed engine. Upstream `syndata` replaces each SYN with a SYN carrying the chosen blob, handles SYN retransmissions, and cuts off after the first non-SYN packet. Completion: the candidate matches the installed revision.
+3. Create a temporary dedicated NFQUEUE hook matching only **local output to the exact destination IP and TCP port**. Keep `queue ... bypass`, preserve mark exclusions and SSH/control traffic, and install an EXIT trap that removes only this table/chain and terminates only the trial engine. Do not intercept all TCP/443, do not enable a service, and do not persist rules during discovery. Completion: the ruleset shows only the intended destination scope.
+4. Start `nfqws2` with the installed Lua libraries and a `syndata` profile that has no TLS/HTTP payload filter. Use the upstream/default 16-zero-byte payload as the first controlled candidate unless the installed manual or upstream test for that revision specifies a better SYN payload; test other reviewed blobs one at a time. Avoid `synack` behind NAT. Completion: the queue is bound and the engine reports eligible SYN processing.
+5. Issue a fresh connection using the original hostname and pinned IP so SNI and certificate validation remain real if TCP begins working. Capture SYN/SYN-ACK and record the NFQUEUE rule counter plus bounded engine diagnostics. Completion is one of: SYN never reached the queue; SYN was transformed but no SYN-ACK returned; SYN-ACK returned and TLS/HTTP advanced; or the engine failed.
+6. Clean the temporary hook and process after every candidate, then verify their absence. If `syndata` changes the result, repeat it before considering persistence. If it does not, continue only with other zero-phase candidates supported by the installed upstream tests and topology. Report an external routing/provider boundary only after the applicable zero-phase matrix has been exercised with proven queue coverage, or after an independent path shows the same unconditional IP/port failure.
+
+This branch never authorizes production-wide interception. Its purpose is to prevent a pre-TLS timeout from being mistaken for the end of zapret2 applicability while keeping the experiment reversible and destination-scoped.
+
 ## Verify the processing path
 
 - Preserve mark exclusions and queue bypass. On stripped appliance iptables, userspace extension libraries and kernel modules are separate prerequisites; engine startup alone does not establish a usable hook.
