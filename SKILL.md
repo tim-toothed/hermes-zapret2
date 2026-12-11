@@ -1,7 +1,7 @@
 ---
 name: zapret2-operations
 description: Use when connections time out or services are unreachable.
-version: 0.5.0
+version: 0.6.0
 author: tim-toothed
 license: MIT
 platforms: [linux, windows]
@@ -33,9 +33,9 @@ For client builds, install the pinned tools, bundled Lua/manual and this skill w
 For an explicit “install zapret2 with its skill” request, keep the operation install-only and target-only:
 
 1. Resolve the exact host and approved SSH identity, then verify `hostname` and account. If the stored public endpoint is unavailable but the same verified overlay node is reachable, require its SSH host key to match the independently trusted key before using the overlay address. Completion: target identity and transport are established without probing peer nodes.
-2. Clone the official `https://github.com/bol-van/zapret2.git` checkout into a stable component root and record its exact commit. Inspect the checkout before updating an existing installation; do not reset local changes silently. Completion: source provenance is known.
-3. Install build prerequisites from the target OS and build the current Linux engine from `nfq2/`. Read `nfq2/Makefile` before choosing Lua flags: its default Lua version can be newer than the distribution package. Resolve the installed Lua development version through `pkg-config`; when LuaJIT is absent and Lua 5.4 is installed, invoke `make -C nfq2 LUA_JIT=0 LUA_VER=5.4`. Completion: the installed `nfqws2 --version` executes.
-4. Copy the complete skill package, including every referenced file, into the target skills root. Completion: `SKILL.md` and every linked reference are present.
+2. Transfer the complete skill package and run `scripts/install-linux.sh` as root. The installer fetches the latest official `origin/master`, refuses a non-official origin or dirty checkout, installs supported build dependencies, selects the available Lua development version through `pkg-config`, builds `nfq2`, installs `/usr/local/bin/nfqws2`, and records the resolved upstream SHA in `/usr/local/share/zapret2/REVISION`. Do not replace it with an inline dependency/build command. Completion: the installer prints `OK` with commit, Lua version and binary path.
+3. Read back the recorded revision, `git -C /opt/zapret2 rev-parse HEAD`, binary execution and package files. The installer updates source and binary only; it does not create firewall hooks, services or strategies. Completion: revision values match and no new interception is enabled.
+4. Copy the complete skill package, including `scripts/install-linux.sh` and every referenced file, into the target skills root. Completion: `SKILL.md`, installer and every linked reference are present.
 5. Read back source commit, binary version, skill path and service state. Leave hooks, service enablement and strategies absent unless activation was requested.
 
 ## Diagnostic discipline
