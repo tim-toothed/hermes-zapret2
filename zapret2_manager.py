@@ -37,11 +37,13 @@ def _install_dependencies() -> None:
     if shutil.which("apt-get"):
         _run(["apt-get", "update", "-qq"])
         _run(["apt-get", "install", "-y", "-qq", "git", "make", "gcc", "libc6-dev", "pkg-config",
-              "libnetfilter-queue-dev", "libmnl-dev", "zlib1g-dev", "liblua5.4-dev", "ca-certificates"])
+              "libnetfilter-queue-dev", "libmnl-dev", "libcap-dev", "zlib1g-dev", "liblua5.4-dev",
+              "ca-certificates"])
         return
     if shutil.which("dnf"):
         _run(["dnf", "install", "-y", "git", "make", "gcc", "glibc-devel", "pkgconf-pkg-config",
-              "libnetfilter_queue-devel", "libmnl-devel", "zlib-devel", "lua-devel", "ca-certificates"])
+              "libnetfilter_queue-devel", "libmnl-devel", "libcap-devel", "zlib-devel", "lua-devel",
+              "ca-certificates"])
         return
     raise RuntimeError("supported package manager not found (apt-get or dnf required)")
 
