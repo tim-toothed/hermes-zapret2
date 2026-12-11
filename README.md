@@ -13,10 +13,12 @@ hermes plugins enable zapret2
 
 ```bash
 hermes zapret2 status
-sudo hermes zapret2 install
-sudo hermes zapret2 update
-sudo hermes zapret2 rollback
+hermes zapret2 install
+hermes zapret2 update
+hermes zapret2 rollback
 ```
+
+Команды `install`, `update` и `rollback` запускаются из root-сессии. `status` работает без повышения прав.
 
 `install` ставит зависимости и zapret2 только при его отсутствии. Если бинарник уже существует, команда возвращает `already-installed` и ничего не заменяет.
 

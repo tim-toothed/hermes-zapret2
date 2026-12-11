@@ -33,10 +33,10 @@ Install and update the engine through the plugin CLI. Do not reproduce package, 
 For an explicit install or update request, keep the operation target-only:
 
 1. Resolve the exact host and approved SSH identity, then verify `hostname` and account. If the stored public endpoint is unavailable but the same verified overlay node is reachable, require its SSH host key to match the independently trusted key before using the overlay address. Completion: target identity and transport are established without probing peer nodes.
-2. Run `hermes zapret2 status`. If `installed` is true, use `sudo hermes zapret2 update`; never use `install` to refresh an existing engine. If false, use `sudo hermes zapret2 install`. Completion: the selected action matches the discovered state.
+2. Run `hermes zapret2 status`. If `installed` is true, run `hermes zapret2 update` from a root session; never use `install` to refresh an existing engine. If false, run `hermes zapret2 install` from a root session. Completion: the selected action matches the discovered state.
 3. Treat `already-installed` and `already-current` as successful no-change results. The update path builds and executes a candidate in a temporary directory before atomically replacing the working source and binary. On build failure, keep the working binary and services unchanged. Completion: the command returns structured JSON with its action and revision.
 4. Run `hermes zapret2 status` again. Confirm the recorded revision matches the source revision, the binary executes, and every pre-existing active zapret service remains active. The plugin does not create firewall hooks, services or strategies. Completion: revision values match and no new interception is enabled.
-5. If the replaced engine fails application acceptance, run `sudo hermes zapret2 rollback`, then repeat status and application checks. Completion: the previous complete source and binary snapshot is active.
+5. If the replaced engine fails application acceptance, run `hermes zapret2 rollback` from a root session, then repeat status and application checks. Completion: the previous complete source and binary snapshot is active.
 
 ## Diagnostic discipline
 
