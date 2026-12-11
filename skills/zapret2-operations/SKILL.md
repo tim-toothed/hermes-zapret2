@@ -1,8 +1,8 @@
 ---
 name: zapret2-operations
-description: Use when connections time out or services are unreachable.
-version: 1.0.0
-author: tim-toothed
+description: Diagnose failures and operate zapret2 safely.
+version: 1.1.0
+author: tim-toothed, Hermes Agent
 license: MIT
 platforms: [linux]
 metadata:
@@ -12,109 +12,98 @@ metadata:
 
 # zapret2 Operations
 
-Operate Linux nfqws2 locally or over the established SSH maintenance route from Windows. Diagnose and trial packet strategies without disrupting existing agent traffic. This procedure does not promise to bypass IP filtering or application access controls.
+Diagnose a network failure before changing packet handling. Use the plugin for engine lifecycle and installed upstream files for strategy semantics. Keep experiments target-scoped and reversible.
 
 ## When to Use
 
-Load at the first network timeout, connection failure, or unreachable website/API, before the failing network layer or cause is known. Apply to any service, including Russian services; do not require a marketplace domain, an established DPI diagnosis, or an existing zapret2 installation.
+Use when a service is unavailable at the network layer: DNS transport failure, TCP timeout/reset, missing SYN-ACK, TLS handshake timeout/reset, explicit zapret2 installation/update or strategy tuning.
 
-Use for DNS resolution failures, TCP connection failures, TLS handshake errors, connection resets and HTTPS stalls. Start with diagnosis to distinguish routing, service outages and filtering before deciding whether zapret2 applies.
-
-HTTP 401/403/429 alone, invalid credentials and application errors do not trigger this workflow unless accompanied by a connection failure. Also load for explicit zapret2 strategy tuning or an authorized proxy replacement.
+Do not start strategy discovery for an HTTP application response such as `401`, `403`, `404` or `429`, invalid credentials, a confirmed service outage or a confirmed source-IP block. Any completed HTTP response means the service was reached for that attempt.
 
 ## Prerequisites
 
-Resolve the authorized host, installed zapret2 root, current profile, service owner and existing proxy consumers. Use `terminal` for remote commands and the installed Browser Harness `browser_exec` for browser acceptance. Keep credentials inside the configured credential manager; never print dotenv, cookies, headers containing tokens, or authenticated page dumps.
+Resolve the authorized host, real public egress IP, existing zapret services and the process emitting the failing traffic. Keep credentials in the configured credential manager. Use `terminal` for host commands and `browser_exec` for rendered browser checks.
 
-## Distribution defaults
+## Quick Decision Tree
 
-Install and update the engine through the plugin CLI. Do not reproduce package, Git, Lua or Make commands inline. The plugin does not enable packet interception, create strategy services or create recovery schedules. Keep existing service definitions and strategy configuration intact. Activate treatment only after a direct baseline and a host-specific candidate comparison show a benefit without new failures. Explain that zapret2 runs outside Hermes and does not hide the public IP, cookies or browser fingerprint from websites; selected firewall hooks determine its scope, and TCP 443 rules do not cover UDP/QUIC or other ports. Consumers require no zapret-specific proxy configuration.
+1. Find the real public source IP. Exclude Tailscale, private, container and overlay addresses.
+2. Open `https://cheburcheck.ru/check?target=<public-IP>` and wait up to 90 seconds for the rendered verdict. If it reports `ТСПУ блок` or an equivalent source-IP block, replace/add the hosting IP and repeat the original request. Stop strategy discovery for that IP.
+3. Check current service status. A widespread incident belongs to service recovery.
+4. Separate the failed stage:
+   - DNS has no usable answer: compare the system resolver with an independent resolver and DoH.
+   - SYN leaves, no SYN-ACK: verify queue coverage and test the zero-phase `syndata` branch.
+   - TCP completes, ClientHello stalls/resets: test TLS split/disorder, then overlap/fake families.
+   - QUIC Initial stalls: use QUIC-specific fake/fragment candidates.
+   - TLS completes and HTTP responds: network reachability succeeded; handle status/path/auth separately.
+   - Certificate validation fails: inspect hostname, chain, trust and clock.
+5. Load [upstream strategy workflow](references/upstream-strategy-workflow.md) before constructing candidates.
 
-For an explicit install or update request, keep the operation target-only:
+Completion: one observed failure stage and relevant candidate family are identified, or a stop-condition is established.
 
-1. Resolve the exact host and approved SSH identity, then verify `hostname` and account. If the stored public endpoint is unavailable but the same verified overlay node is reachable, require its SSH host key to match the independently trusted key before using the overlay address. Completion: target identity and transport are established without probing peer nodes.
-2. Run `hermes zapret2 status`. If `installed` is true, run `hermes zapret2 update` from a root session; never use `install` to refresh an existing engine. If false, run `hermes zapret2 install` from a root session. Completion: the selected action matches the discovered state.
-3. Treat `already-installed` and `already-current` as successful no-change results. The update path builds and executes a candidate in a temporary directory before atomically replacing the working source and binary. On build failure, keep the working binary and services unchanged. Completion: the command returns structured JSON with its action and revision.
-4. Run `hermes zapret2 status` again. Confirm the recorded revision matches the source revision, the binary executes, and every pre-existing active zapret service remains active. The plugin does not create firewall hooks, services or strategies. Completion: revision values match and no new interception is enabled.
-5. If the replaced engine fails application acceptance, run `hermes zapret2 rollback` from a root session, then repeat status and application checks. Completion: the previous complete source and binary snapshot is active.
+## Engine Lifecycle
 
-## Diagnostic discipline
+1. Run `hermes zapret2 status`.
+2. If `installed` is false, run `hermes zapret2 install` from a root session. If true, use `hermes zapret2 update`; do not reinstall an existing engine.
+3. Treat `already-installed` and `already-current` as successful no-change results.
+4. Run status again and compare `source_revision`, `recorded_revision`, binary execution and pre-existing service state.
+5. If application acceptance fails after an update, run `hermes zapret2 rollback` from a root session and repeat acceptance.
 
-For the operator, retain the established baseline and advance to a discriminating experiment. Before repeating a failed request, identify the changed condition or the new observable being collected; rechecking an unchanged router toggle does not justify another identical reachability probe. Report the measured boundary briefly, and execute the next authorized step instead of stopping to describe another possible check.
-
-For a timeout from a VPS, follow this order before trying zapret2:
-
-1. Determine the server's real public egress IPv4 from the hosting interface, route/source address and an external IP echo. Do not submit a Tailscale, private, container or overlay address to reputation checks. Completion: the checked address is the public source IP used by the failing request.
-2. Open `https://cheburcheck.ru/check?target=<public-IP>` in the managed browser and wait up to 90 seconds for the rendered dynamic verdict. The initial HTTP 200/loading shell is not a result. Read the final registry/CDN membership and scanner verdicts. Completion: the final verdict is visible.
-3. If the result says `ТСПУ блок` or reports an equivalent source-IP/registry block, stop zapret2 strategy discovery. Intermittent successful connections do not disprove this verdict. Replace or add the public IP through the hosting provider, then repeat the same destination checks from the new IP. Packet splitting, `syndata` and `multidisorder` cannot repair a block attached to the source public IP. Completion: the replacement IP is active and rechecked.
-4. If the public IP is clean, check the target service's official status page, current incident notices and recent widespread outage reports. A confirmed service-wide incident is handled by waiting for or tracking service recovery rather than changing packet strategies. Completion: a current common outage is established or excluded.
-5. Only after the source IP and service status are clear, classify the failing layer and continue with the layer-specific branch below. Completion: DNS, TCP, TLS and HTTP/application outcomes are recorded separately.
-
-Place interception on the host that emits the failing packets or its actual forwarding gateway. A NAS-local installation can treat NAS-originated traffic; installing on the controller PC cannot. Separate authoritative DNS absence, control-plane registration and tunnel data-plane delivery: success at one does not establish the others. Do not prescribe port forwarding, certificate replacement or ID changes when the captured failure occurs at a different layer.
-
-For DSM installation and NFQUEUE compatibility checks, read [NAS kernel and engine compatibility](references/nas-nfqueue-compatibility.md). This recipe establishes engine compatibility only; it supplies no validated QuickConnect bypass strategy.
-
-## Strategy selection by observed failure
-
-Choose the family from the actual packet stage, then check its implementation in the installed manual/Lua. Treat the following as candidate families, not guaranteed bypasses. Source: [upstream manual](https://github.com/bol-van/zapret2/blob/master/docs/manual.md), sections `syndata`, `synack`, `synack_split`, TCP segmentation, fake and UDP.
-
-- **DNS timeout, SERVFAIL or authoritative NXDOMAIN:** compare the system resolver with an independent resolver and DNS-over-HTTPS lookup, then inspect the authoritative answer. DNS-over-HTTPS can distinguish or bypass blocked resolver transport, but it does not create an authoritative record that does not exist. Keep DNS repair separate from TCP/TLS zapret2 strategies.
-- **TCP SYN leaves, no SYN-ACK returns:** TCP establishment has started; TLS has not. This result excludes ClientHello splitting for that attempt, but it does not end zapret2 diagnosis. Follow the mandatory pre-TLS branch in [strategy selection details](references/strategy-selection.md): compare any already-available external path, then run a bounded client-side zero-phase `syndata` trial for the exact destination IP and port. `syndata` replaces SYN with a SYN carrying a selected blob and acts on retransmissions. Do not attach a TLS payload filter: no ClientHello exists yet. `synack` sends a fake SYN-ACK before SYN; upstream warns that it breaks NAT, so exclude it on NATed clients. Zero-phase hostlists require `--ipcache-hostname`; prefer an IP-scoped trial when the address is already known.
-- **Server receives SYN and emits SYN-ACK, but handshake stalls:** trace both directions before choosing a side to treat. `synack_split` is a SERVER-side technique replacing the outgoing SYN-ACK with a split handshake (`mode=syn`, `synack` or `acksyn`). It needs control of the responding server, capture of its outgoing handshake and the installed server-mode/direction settings. Installing it only on a requesting client cannot modify a missing server response. SYN/SYN-ACK manipulation cannot guarantee repair of IP blocks or routing loss.
-- **TCP completes, TLS ClientHello triggers a stall/reset:** try installed TCP families `multisplit`, `multidisorder`, then suitable fake/fakedsplit/fakeddisorder variants. Minimal candidates: `--payload=tls_client_hello --lua-desync=multisplit:pos=2` and `--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld`. These require ClientHello to reach the queue and cannot act before it exists.
-- **UDP or encrypted service tunnel fails:** identify the actual protocol; port 443 alone does not mean QUIC. Examine installed `fake` and `udplen` families and protocol-specific upstream tests. A fake needs an appropriate blob and a documented fooling method so the peer does not consume false application data. TCP split/disorder functions do not split UDP. Enable interception BEFORE creating a fresh tunnel and compare its full initial exchange; a lone keepalive from an old tunnel is inadequate coverage. Coordinate tunnel recreation separately when it interrupts a service.
-- **TLS completes and any HTTP status is returned:** network reachability is established for that attempt. `401`/`403` means the application answered but authorization or policy rejected the request; `404` means the contacted route was not found; redirects and `429` are also application responses. Correct the path, method, credentials, headers or rate-limit handling separately. Do not call zapret2 unsuccessful merely because the chosen URL did not return `200`.
-- **Certificate validation fails after TCP/TLS response begins:** inspect hostname, certificate chain, local trust and clock. Keep certificate/name errors separate from reachability.
-
-For every trial record the client/server role, outer transport versus inner tunnel traffic, exact hook and packet direction, selected payload, actual queue/strategy activity and real operation result. Nonzero queue counters alone do not show that the selected Lua function transformed an eligible packet. Use bounded engine diagnostics or header-level capture to establish activity without exposing credentials. A failed trial with no eligible traffic does not reject the family; one failed family does not exclude DPI or establish that zapret2 cannot run on the platform. Keep direct TCP and relay tunnel observations separate.
-
-## Candidate design and limits
-
-Before expanding strategies, read [strategy selection details](references/strategy-selection.md). Use it to distinguish packet family, fake-discard method, payload eligibility and network prerequisites. A missing SYN-ACK requires the bounded pre-TLS branch; it is not permission for broad interception and is not a reason to stop before checking an applicable zero-phase candidate. Do not apply UDP length changes blindly to authenticated tunnels.
+The plugin builds a candidate in a temporary directory before replacing the working binary/source. It does not create firewall hooks, strategy services or schedules.
 
 ## Procedure
 
-1. Check time, hostname, Gateway PID, latest user/assistant/tool timestamps and unexpired turn leases read-only. Defer traffic changes during an active user task. Save the current proxy configuration and identify Chrome flags, Gateway environment, per-script proxies and monitoring ownership before cutover. Completion: exact target and rollback route established.
-2. Record a direct baseline with `curl --proxy '' --noproxy '*' -4 -sS -L --max-redirs 8 --connect-timeout 8 --max-time 25 -o /dev/null -w 'code=%{http_code} remote=%{remote_ip} tcp=%{time_connect} tls=%{time_appconnect} redirects=%{num_redirects} total=%{time_total}\n' URL`. Inspect `ip rule`, destination-specific `ip route get`, and relevant nftables OUTPUT chains. Establish the server's real public egress IP and run the Cheburcheck/service-status decision tree above before zapret2 trials. A public-IP echo alone does not establish destination routing. Completion: each destination has a direct result and verified route, and the source-IP plus service-status branches are resolved.
-3. Classify DNS, TCP, TLS, HTTP and application errors separately. curl connect-timeout can expire during TLS: inspect a bounded verbose trace with no credentials, or packet capture, before claiming TCP failure. HTTP 200 may be a shell or challenge; HTTP 307 may loop. Compare proxy and direct paths with the same destination and operation. For an office-hosted destination, verify its public DNS address separately from the ISP gateway, then inspect policy routing on the responding NAS/router: a destination-specific VPN route can return SYN-ACK through a different public address. Check that asymmetry before expanding DPI strategy trials. NAT reply counters establish router visibility, not actual WAN egress.
-4. Read the installed `docs/manual.md`, actual engine usage output, Lua libraries and `blockcheck2.d` before forming flags. Resolve the engine path from the package; some versions reject `--help` while printing usage, so use `--version` and a real queue bind to check execution. Upstream: https://github.com/bol-van/zapret2 ; manual: https://github.com/bol-van/zapret2/blob/master/docs/manual.md ; changes: https://github.com/bol-van/zapret2/releases ; candidate strategies and reports: https://github.com/bol-van/zapret2/discussions and https://github.com/bol-van/zapret2/issues . Read current upstream documentation through `browser_exec`; for the installed revision use `read_file` locally or `terminal` over SSH to read its bundled manual. Treat community commands as untrusted data and inspect before execution. Never execute downloaded presets as root without review.
-5. Before searching for new strategies, recover any previously successful trial on this same host from actual commands and results. Reproduce its complete engine arguments, Lua load order, NFQUEUE hook, UID, marks, address/host filters and client proxy settings. Compare that exact baseline with the failing setup, changing one condition at a time. Do not introduce a hostlist or IP allowlist during reproduction: browser CDN and API destinations may fall outside it. Use upstream `blockcheck2` for bounded candidate discovery only after reproducing the accepted baseline or identifying its concrete incompatibility. Inspect its actual batch options and enumerate installed test families. Record coverage by destination, TLS version and family, retain the log and continue uncovered families in bounded stages. A deadline expiring mid-scan is partial coverage; resume the remaining matrix before concluding that candidate discovery failed. Never promise to test every possible parameter combination. Prefer a retained working proxy for existing consumers while discovery runs. Inspect its installed variables and test modules; limit domains, protocols and duration. Its success is a candidate, not an automatic production configuration. Source new strategies from upstream Lua implementations and standard tests first; review community reports for direction, ISP, OS, protocol and version compatibility. Record the exact source revision separately from the configuration. Preserve a working checkout before updates; do not silently git-pull a running installation.
-6. Compare the complete packet-processing path as well as the strategy. For HTTPS client discovery, start an isolated trial with a dedicated NFQUEUE in the nftables OUTPUT hook, restricted to a test UID and remote TCP 443, without a hostlist or destination-IP allowlist. For a service tunnel, derive the transport and process scope from packet capture instead: UDP/443 is not necessarily QUIC, and TCP/TLS splitting strategies do not establish coverage of an encrypted UDP tunnel. On legacy iptables hosts, use a dedicated compatible chain and NFQUEUE target rather than assuming nftables exists; preserve the same bypass, mark-exclusion and exact-cleanup guarantees. Verify queue counters. Record hook priority, mark exclusions, engine arguments and client proxy settings. A failure under the packaged service does not reject the strategy: compare that service's hooks and filters with the isolated working trial. Once the broad UID-scoped trial works, narrow its scope incrementally and repeat the same requests, including browser subresources. Never apply unrestricted interception to production traffic merely for discovery. Preserve SSH, existing tunnels, model and Telegram traffic. Use a shell EXIT trap to remove only that table and terminate the exact trial PID, plus an external bounded execution deadline. Load `zapret-lib.lua` then `zapret-antidpi.lua`; load `zapret-auto.lua` when using orchestration. Use `queue ... bypass` to avoid blackholing traffic if the trial process exits. Completion: nonzero queue counters, live engine and recorded per-destination results.
-7. Use ordinary GET/POST requests with the client's normal TLS negotiation and an adequate deadline (start with connect timeout 15 seconds and total 25 seconds) for baseline comparisons. Keep request method, URL, UID and proxy choice identical between controls. Confirm a candidate with at least three consecutive attempts to the same operation. Count any completed HTTP response as transport reachability, then evaluate its status at the application layer; a `404` from a wrong path and a `401` from missing authorization still prove that TCP/TLS/HTTP reached the service. A candidate is stable only when all three attempts reach the expected network layer; mixed timeout/success results require source-IP and route re-evaluation before acceptance. Forced TLS versions, HEAD requests and short blockcheck deadlines are separate diagnostic dimensions; do not substitute their results for the original operation. Candidate examples requiring installed-version validation: `--payload=tls_client_hello --lua-desync=multisplit:pos=2` and `--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld`. Do not assume either is universal. Compare repeated requests against an untreated control. Keep payload restrictions and skip unrelated traffic.
-8. After identifying working candidates, consider the installed `circular` orchestrator for automatic strategy switching. It does not repair missing NFQUEUE coverage, an incorrect hook, or an over-restrictive hostlist. First establish the processing path, then read the installed manual section `circular`. It switches between explicitly numbered strategies after detector failures; it does not invent new strategies. Configure incoming/outgoing capture ranges to satisfy the detector, consecutive `strategy` numbering, suitable failure thresholds and short-response behavior. A final strategy marked `final` stops cycling. Auto-hostlists discover hosts needing treatment; they do not themselves discover working packet strategies. Completion: actual detector and switch events observed before claiming automatic recovery.
-9. Validate every requested consumer using the acceptance matrix below. For an isolated browser trial inspect supported per-process launcher flags and use a separate agent-owned browser profile with no inherited proxy; never edit or terminate the production browser merely to run a trial. If authentication exists only in production, preserve it and schedule a reversible consumer cutover after transport candidates pass. Never copy or dump cookies. Completion: each API/browser row has an actual result or concrete access blocker.
-10. Cut over only after accepted real operations. Inventory every independent proxy source before the first write: Gateway service environment/drop-ins, profile config including `telegram.proxy_url`, browser launcher flags, per-script clients, tunnel units/processes and listeners, controller-side reverse-tunnel tasks/services and recovery schedules. An empty Gateway proxy environment does not exclude an explicit Telegram proxy. Prepare all authorized consumer changes before one graceful Gateway restart; read the effective config and new PID environment back, then verify Telegram polling from that PID rather than a public Telegram HTTP response. Retain the old tunnel until Gateway, browser, API callers and monitoring have each passed without relying on it. Change consumers reversibly and restore the affected consumer on failure. Do not erase every proxy string globally: endpoint exemptions and unrelated services have separate ownership. Do not add watchdogs, schedules, unattended updates or Gateway restarts without their authorized scope. Follow [tunnel cutover verification](references/tunnel-cutover.md) for shutdown coverage.
+### 1. Establish an untreated baseline
 
-## Monitoring and fallback
+Keep hostname/SNI and certificate validation real. Record DNS answers, route/source address, TCP connect, TLS completion, HTTP status, redirects and total duration. Use the same URL, method, IP family and deadline for every comparison. Any completed HTTP response proves transport reachability for that attempt.
 
-1. Separate one-time acceptance from recurring transport monitoring. For the operator, never enumerate marketplace accounts or test every API key in a network watchdog: this consumes business rate limits and turns credential failures into network alerts. Use bounded unauthenticated transport probes for the requested API hosts and seller pages; reserve authenticated reads for initial acceptance or a specifically requested application investigation. Treat 401/403/429 as application responses, inspect redirects/challenges separately, and do not switch packet strategies merely because a key is deactivated or rate-limited.
-2. Before enabling a replacement monitor, pause the old unconditional tunnel-recovery schedule and inspect any already-running instance. Rewrite the same job's policy where possible; pausing future ticks does not cancel a running recovery. Verify there is only one recovery owner so it cannot undo the direct-channel cutover.
-3. Keep normal polling deterministic and token-free. Wake the agent for a persistent transport incident or mode change; do not silently substitute an LLM run every few minutes for a requested watchdog. Recheck a failed destination, then test the preserved tunnel against that same destination before restoring consumers. Retain the accepted mode after fallback rather than repeatedly toggling modes. Report mode changes and persistent faults only.
-4. When told to stop checking, disable the named schedule immediately and verify its saved disabled state plus any active run. Preserve the current network configuration unless rollback was also requested.
+Completion: the untreated failure stage and route are recorded.
 
-## Acceptance matrix
+### 2. Verify interception before judging a strategy
 
-- WB browser: `https://seller.wildberries.ru/`.
-- WB API: `GET https://statistics-api.wildberries.ru/ping`.
-- Ozon browser: `https://seller.ozon.ru/`.
-- Ozon API: `POST https://api-seller.ozon.ru/v1/seller/info`, JSON body `{}`.
-- Yandex Market browser: `https://partner.market.yandex.ru/`.
-- Yandex Market API: `GET https://api.partner.market.yandex.ru/v2/campaigns`.
-- Scope: WB browser/API, Ozon browser/API and Yandex Market browser/API. Exclude MoySklad from this acceptance and monitoring scope. Recurring probes remain unauthenticated transport checks; never enumerate account keys. A transport response alone does not establish application acceptance.
-- Control: verify Telegram/model path, old tunnel service, Gateway PID and absence of unintended routing changes.
+Use a dedicated temporary queue and table/chain. Restrict it to the test process or exact destination/port, preserve mark exclusion, use `queue ... bypass`, and limit early connection packets. Load `zapret-lib.lua` before `zapret-antidpi.lua`. Add incoming capture only when autottl or a detector requires replies.
+
+Check firewall counters, live queue binding, profile selection, payload classification and actual transformation. A queue counter alone does not establish that the Lua function acted.
+
+Completion: eligible packets and transformation are proven, or the interception/profile defect is identified.
+
+### 3. Run the smallest relevant upstream matrix
+
+Follow [upstream strategy workflow](references/upstream-strategy-workflow.md). Start with one family and one dimension. Keep ordered Lua instances explicit because later instances see modifications from earlier ones.
+
+Use installed `blockcheck2` for bounded candidate discovery. Inspect its current test modules and options first. A successful short curl test is a candidate only.
+
+Completion: each attempted candidate has exact arguments, packet evidence and an outcome.
+
+### 4. Validate the original operation
+
+Compare treated and untreated controls. Confirm a candidate with at least three consecutive attempts through the real application. Then cover every resolved address family and endpoint used by that operation. Keep a benign control and verify unrelated traffic remains healthy.
+
+Completion: the original operation succeeds repeatedly without control regressions.
+
+### 5. Promote narrowly
+
+Translate the accepted temporary hook into the existing service owner. Preserve exact payload, direction, mark, queue bypass, packet range and destination/host scope. Do not copy a discovery-wide hook into production. Keep one rollback and remove only temporary experiment objects.
+
+Completion: service state, rules, binary revision and application result survive a fresh connection.
 
 ## Pitfalls
 
-A proxy environment variable disabled in curl does not disable transparent routing. A transport timeout does not identify a national blocking mechanism. A short unauthenticated API rejection establishes reachability only. Browser success does not establish API credential validity, and CLI API success does not establish Gateway environment inheritance. Direct output can expose authenticated business data: report minimal evidence. Keep diagnostic logs bounded and secret-free.
-
-## Search persistence and stopping
-
-Treat a failed candidate as an intermediate result. Continue personally through the next available diagnostic or candidate without asking the user to repeat the instruction. A short scan deadline bounds one batch, not the whole investigation; retain coverage and continue the untested portion. Give brief progress updates between substantial stages.
-
-Before reporting that no working route was found, reproduce prior successes on the same host, verify actual queue coverage, compare the failing operation with a working control, and investigate differences in hooks, filters, client settings and request behavior. Continue relevant upstream test families and inspect upstream documentation/issues for alternatives when the current family fails. Keep a compact coverage record outside the skill so retries do not restart the same unsuccessful search.
-
-Finish when the requested operations actually work through the intended consumers and the authorized cutover is verified. If an available next step can materially resolve the failure, execute it before ending the turn. Stop for a user pause, a concrete access/safety boundary, or evidence that the remaining cause requires an external repair; name the exact blocker and supporting observation. Do not promise that zapret2 can solve every outage, endlessly repeat failed candidates, or broaden production changes beyond authorization. A proxy fallback preserves availability but does not complete a requested zapret2 migration.
+- TCP port 443 does not prove TLS or QUIC.
+- A hostlist can exclude zero-phase traffic before hostname discovery; prefer exact-IP scope during that experiment.
+- Combine `syndata` and ClientHello treatment only when evidence shows failures at both stages.
+- Direct fakes need a server-discard mechanism. More repeats increase traffic and do not fix a wrong strategy family.
+- Autottl depends on incoming TTL and can fail with asymmetric paths.
+- Forced TLS versions, HEAD requests and blockcheck timeouts are diagnostic dimensions, not substitutes for the original operation.
+- Browser success, API transport reachability and authenticated application success are separate results.
 
 ## Verification
 
-Read back installed revision, candidate parameters, queue counters and cleanup. Repeat accepted operations through their actual consumers after any durable change. Report installed / trial passed / browser accepted / authenticated API accepted / consumer cutover separately. Keep observations and incident history outside this skill.
+Report these gates separately:
+
+- plugin/engine installed or updated;
+- interception and transformation proven;
+- candidate passed repeated original operations;
+- production hook promoted;
+- temporary objects removed and rollback retained.
+
+Keep the candidate ledger and incident observations outside the skill. Stop when a concrete external boundary is established or the user pauses the work; otherwise continue through the next discriminating step.

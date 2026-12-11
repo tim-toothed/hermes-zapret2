@@ -12,8 +12,4 @@ Use this recipe to establish whether a vendor Linux NAS can run nfqws2 without e
 6. Inspect actual exit and queue results when seccomp emits a warning. A warning explicitly allowing unsupported seccomp can coexist with a functioning engine; report the missing sandbox separately from kernel queue compatibility.
 7. Read back firewall rules and confirm no trial hooks or engine process remain. Report files installed, modules loaded, queue bind passed, interception enabled and autostart enabled as separate states. A successful bind with no packets does not establish packet processing, a working DPI strategy or application recovery.
 
-## Interpreting tunnel captures
-
-Capture outer transport and inner tunnel interfaces during the same controlled request. A tunnel-ready log or control API success does not establish data delivery. If an inner SYN reaches the NAS and its SYN-ACK is emitted repeatedly without an ACK, locate the observed stop at transport establishment; certificate validation has not begun for that inner connection. An egress capture on the NAS does not establish receipt by the remote relay or identify DPI. Compare an outside client with an office-originated request when the latter returns through the office public IP; hairpin behavior and general relay failure are different cases.
-
 Do not present a NAS-compatible engine as a QuickConnect fix. A treatment requires a protocol-appropriate candidate, actual queue counters, bounded reversible hooks and the same application operation under treated and untreated conditions.
