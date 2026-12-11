@@ -18,7 +18,7 @@ Diagnose a network failure before changing packet handling. Use the plugin for e
 
 Use when a service is unavailable at the network layer: DNS transport failure, TCP timeout/reset, missing SYN-ACK, TLS handshake timeout/reset, explicit zapret2 installation/update or strategy tuning.
 
-Do not start strategy discovery for an HTTP application response such as `401`, `403`, `404` or `429`, invalid credentials, a confirmed service outage or a confirmed source-IP block. Any completed HTTP response means the service was reached for that attempt.
+Do not start strategy discovery for an HTTP application response such as `401`, `403`, `404` or `429`, invalid credentials, a confirmed service outage or a confirmed service outage. Source-IP filtering alone does not establish that all packet strategies fail. Any completed HTTP response means the service was reached for that attempt.
 
 ## Prerequisites
 
@@ -27,11 +27,11 @@ Resolve the authorized host, real public egress IP, existing zapret services and
 ## Quick Decision Tree
 
 1. Find the real public source IP. Exclude Tailscale, private, container and overlay addresses.
-2. Open `https://cheburcheck.ru/check?target=<public-IP>` and wait up to 90 seconds for the rendered verdict. If it reports `ТСПУ блок` or an equivalent source-IP block, replace/add the hosting IP and repeat the original request. Stop strategy discovery for that IP.
+2. Open `https://cheburcheck.ru/check?target=<public-IP>` and wait up to 90 seconds for the dynamic scanner results to finish, not merely the initial verdict heading. Record received/total responses and verdict counts; if still running at the deadline, report partial coverage. This checks the source IP from external scanners, not the source-to-destination path. If it reports `ТСПУ блок` or an equivalent source-IP block, replace/add the hosting IP and repeat the original request. Record this as evidence of source-IP filtering; do not make IP replacement a mandatory prerequisite for an explicitly authorized bounded strategy trial.
 3. Check current service status. A widespread incident belongs to service recovery.
 4. Separate the failed stage:
    - DNS has no usable answer: compare the system resolver with an independent resolver and DoH.
-   - SYN leaves, no SYN-ACK: verify queue coverage and test the zero-phase `syndata` branch.
+   - SYN leaves, no SYN-ACK: inspect local OUTPUT/NAT/mark rules and the destination route, then destination ingress and reply routing when accessible. For owned infrastructure compare its public and independently verified internal entry using the same URL, hostname/SNI and certificate validation. An internal HTTP response with public TCP timeout localizes the public path/entry; it does not identify DPI. Only then consider a scoped zero-phase `syndata` trial when filtering remains a supported candidate.
    - TCP completes, ClientHello stalls/resets: test TLS split/disorder, then overlap/fake families.
    - QUIC Initial stalls: use QUIC-specific fake/fragment candidates.
    - TLS completes and HTTP responds: network reachability succeeded; handle status/path/auth separately.
@@ -107,3 +107,6 @@ Report these gates separately:
 - temporary objects removed and rollback retained.
 
 Keep the candidate ledger and incident observations outside the skill. Stop when a concrete external boundary is established or the user pauses the work; otherwise continue through the next discriminating step.
+## Evidence before excluding treatment
+
+Do not conclude that zapret2 cannot help solely from a TCP timeout, missing SYN-ACK or scanner verdict. When a trial is authorized, reproduce the complete known-working peer recipe, verify engine startup and eligible packet transformation, then compare the original operation. A failed trial rejects only its exact tested parameters and scope. Inspect engine errors before interpreting timeouts; queue counters alone are insufficient. Preserve unsuccessful outcomes honestly and do not promise universal recovery.
