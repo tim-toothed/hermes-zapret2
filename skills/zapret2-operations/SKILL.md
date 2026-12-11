@@ -1,10 +1,10 @@
 ---
 name: zapret2-operations
 description: Use when connections time out or services are unreachable.
-version: 0.6.0
+version: 1.0.0
 author: tim-toothed
 license: MIT
-platforms: [linux, windows]
+platforms: [linux]
 metadata:
   hermes:
     tags: [network, zapret2, dpi, diagnostics]
@@ -28,15 +28,15 @@ Resolve the authorized host, installed zapret2 root, current profile, service ow
 
 ## Distribution defaults
 
-For client builds, install the pinned tools, bundled Lua/manual and this skill without enabling packet interception, a strategy service or a recovery schedule. Verify tool execution and packaged skill contents through the normal Linux installer pipeline. Keep an existing working installation intact until its revision and local changes are understood. Activate treatment only after a direct baseline and a host-specific candidate comparison show a benefit without new failures. Explain that zapret2 runs outside Hermes and does not hide the public IP, cookies or browser fingerprint from websites; selected firewall hooks determine its scope, and TCP 443 rules do not cover UDP/QUIC or other ports. Consumers require no zapret-specific proxy configuration.
+Install and update the engine through the plugin CLI. Do not reproduce package, Git, Lua or Make commands inline. The plugin does not enable packet interception, create strategy services or create recovery schedules. Keep existing service definitions and strategy configuration intact. Activate treatment only after a direct baseline and a host-specific candidate comparison show a benefit without new failures. Explain that zapret2 runs outside Hermes and does not hide the public IP, cookies or browser fingerprint from websites; selected firewall hooks determine its scope, and TCP 443 rules do not cover UDP/QUIC or other ports. Consumers require no zapret-specific proxy configuration.
 
-For an explicit “install zapret2 with its skill” request, keep the operation install-only and target-only:
+For an explicit install or update request, keep the operation target-only:
 
 1. Resolve the exact host and approved SSH identity, then verify `hostname` and account. If the stored public endpoint is unavailable but the same verified overlay node is reachable, require its SSH host key to match the independently trusted key before using the overlay address. Completion: target identity and transport are established without probing peer nodes.
-2. Transfer the complete skill package and run `scripts/install-linux.sh` as root. The installer fetches the latest official `origin/master`, refuses a non-official origin or dirty checkout, installs supported build dependencies, selects the available Lua development version through `pkg-config`, builds `nfq2`, installs `/usr/local/bin/nfqws2`, and records the resolved upstream SHA in `/usr/local/share/zapret2/REVISION`. Do not replace it with an inline dependency/build command. Completion: the installer prints `OK` with commit, Lua version and binary path.
-3. Read back the recorded revision, `git -C /opt/zapret2 rev-parse HEAD`, binary execution and package files. The installer updates source and binary only; it does not create firewall hooks, services or strategies. Completion: revision values match and no new interception is enabled.
-4. Copy the complete skill package, including `scripts/install-linux.sh` and every referenced file, into the target skills root. Completion: `SKILL.md`, installer and every linked reference are present.
-5. Read back source commit, binary version, skill path and service state. Leave hooks, service enablement and strategies absent unless activation was requested.
+2. Run `hermes zapret2 status`. If `installed` is true, use `sudo hermes zapret2 update`; never use `install` to refresh an existing engine. If false, use `sudo hermes zapret2 install`. Completion: the selected action matches the discovered state.
+3. Treat `already-installed` and `already-current` as successful no-change results. The update path builds and executes a candidate in a temporary directory before atomically replacing the working source and binary. On build failure, keep the working binary and services unchanged. Completion: the command returns structured JSON with its action and revision.
+4. Run `hermes zapret2 status` again. Confirm the recorded revision matches the source revision, the binary executes, and every pre-existing active zapret service remains active. The plugin does not create firewall hooks, services or strategies. Completion: revision values match and no new interception is enabled.
+5. If the replaced engine fails application acceptance, run `sudo hermes zapret2 rollback`, then repeat status and application checks. Completion: the previous complete source and binary snapshot is active.
 
 ## Diagnostic discipline
 

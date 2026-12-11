@@ -1,0 +1,6 @@
+name: zapret2
+version: "1.0.0"
+description: Install, update, inspect and roll back zapret2 on Linux
+publisher: tim-toothed
+requires_hermes: ">=1.0.0"
+platforms: [linux]

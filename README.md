@@ -1,28 +1,35 @@
-# zapret2 operations skill
+# Hermes zapret2 plugin
 
-An agent skill for diagnosing network failures and selecting, testing and operating [zapret2](https://github.com/bol-van/zapret2) strategies.
+Hermes-плагин для установки, обновления, проверки и отката [bol-van/zapret2](https://github.com/bol-van/zapret2) на Linux.
 
-## Contents
+## Установка
 
-- `SKILL.md`: diagnosis, strategy selection, reversible trials and acceptance.
-- `references/strategy-selection.md`: TCP handshake, TLS, UDP, fake-discard mechanisms, NAT constraints and experiment design.
-- `references/nas-nfqueue-compatibility.md`: vendor Linux NAS and NFQUEUE compatibility checks.
-- `references/tunnel-cutover.md`: controlled proxy/tunnel retirement and rollback verification.
+```bash
+hermes plugins install tim-toothed/hermes-zapret2
+hermes plugins enable zapret2
+```
 
-## Installation
+## Команды
 
-Clone this repository into your agent's skill directory as `zapret2-operations`. For Hermes, use the active profile's `skills/` directory. Load the skill before diagnosing a timeout or changing packet strategies.
+```bash
+hermes zapret2 status
+sudo hermes zapret2 install
+sudo hermes zapret2 update
+sudo hermes zapret2 rollback
+```
 
-This repository supplies instructions, not zapret2 binaries or an automatic installer. Obtain the engine from its official upstream, verify its release checksums and consult the manual shipped with that exact version.
+`install` ставит зависимости и zapret2 только при его отсутствии. Если бинарник уже существует, команда возвращает `already-installed` и ничего не заменяет.
 
-## Scope and safety
+`update` собирает актуальный `origin/master` во временном каталоге. Рабочий бинарник и `/opt/zapret2` заменяются только после успешной сборки и запуска нового `nfqws2`. Активные systemd-сервисы с `zapret` в имени перезапускаются после успешной замены. Предыдущий бинарник и дерево исходников сохраняются для одного отката.
 
-Linux `nfqws2` operation is covered locally or over SSH from Windows. Windows-native packet interception is not covered. Appliance support depends on kernel modules and compatible firewall userspace extensions.
+Плагин не создаёт nftables/iptables rules, NFQUEUE hooks или systemd-сервисы. Встроенный skill отвечает за диагностику и подбор стратегий.
 
-Installation does not imply activation. Trials require scoped interception, loop prevention, queue bypass, a deadline and exact cleanup. A successful queue bind or packet counter is not application acceptance. Complete IP or unconditional port blocks require a different route; desynchronization is not a universal bypass.
+## Поддержка
 
-No network changes are made by installing this skill. No universal preset or successful bypass for a particular service is claimed.
+- Linux с `apt-get` или `dnf`
+- Hermes Agent 1.0.0+
+- официальный upstream: `https://github.com/bol-van/zapret2.git`
 
-## Attribution
+## Риски и внешние действия
 
-Independent operational documentation by tim-toothed. Not affiliated with the zapret2 project. Upstream code and binaries are not bundled; upstream licensing applies to those separately obtained components. This documentation is MIT licensed.
+Плагин запускает Git, пакетный менеджер, компилятор, `systemctl` и загружает исходники только из официального upstream zapret2. Учётные данные, телеметрия и фоновые процессы не используются.
